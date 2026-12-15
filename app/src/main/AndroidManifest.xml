@@ -54,6 +54,7 @@
 
                 <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION" />
                 <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION_OEM" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
             </intent-filter>
             <intent-filter>
                 <action android:name="org.prowl.torque.remote.TorqueService" />
