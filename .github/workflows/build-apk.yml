@@ -1,0 +1,77 @@
+name: Build AA Torque APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_variant:
+        description: APK build type
+        required: true
+        type: choice
+        options:
+          - debug
+          - release
+        default: debug
+  push:
+    branches:
+      - "**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aa-torque-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build AA Torque APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Configure HTTPS for public Git submodules
+        shell: bash
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule sync --recursive
+          git submodule update --init --recursive
+
+      - name: Set up JDK 19
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '19'
+          cache: gradle
+
+      - name: Select build variant
+        id: variant
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            VARIANT="${{ inputs.build_variant }}"
+          else
+            VARIANT="debug"
+          fi
+          echo "name=${VARIANT}" >> "$GITHUB_OUTPUT"
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build APK
+        shell: bash
+        run: |
+          touch local.properties
+          case "${{ steps.variant.outputs.name }}" in
+            debug)   ./gradlew --no-daemon --stacktrace assembleDebug ;;
+            release) ./gradlew --no-daemon --stacktrace assembleRelease ;;
+            *) echo "Unsupported build variant"; exit 1 ;;
+          esac
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aa-torque-${{ steps.variant.outputs.name }}-apk
+          path: app/build/outputs/apk/${{ steps.variant.outputs.name }}/app-${{ steps.variant.outputs.name }}.apk
+          if-no-files-found: error
+          retention-days: 30
